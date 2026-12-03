@@ -179,6 +179,81 @@ test("renders compound candidates from their components", () => {
   assert.match(word.definitions, /<span class="conj-formal">Formal<\/span>/);
 });
 
+test("renders every via gloss from compound component conjugations", () => {
+  const response = {
+    text: "蒸し返されちゃう",
+    chunks: [
+      {
+        analysis: [
+          [
+            [
+              [
+                "mushikaesarechau",
+                {
+                  reading: "蒸し返されちゃう 【むしかえされちゃう】",
+                  text: "蒸し返されちゃう",
+                  kana: "むしかえされちゃう",
+                  compound: ["蒸し返されて", "ちゃう"],
+                  components: [
+                    {
+                      reading: "蒸し返されて 【むしかえされて】",
+                      text: "蒸し返されて",
+                      kana: "むしかえされて",
+                      conj: [
+                        {
+                          prop: [{ pos: "v1", type: "Conjunctive (~te)" }],
+                          via: [
+                            {
+                              reading: "蒸し返す 【むしかえす】",
+                              gloss: [
+                                {
+                                  pos: "[v5s,vt]",
+                                  gloss: "to reheat; to steam over",
+                                },
+                                {
+                                  pos: "[vt,v5s]",
+                                  gloss:
+                                    "to bring up again (a problem that has been dealt with); to take up again; to drag up; to rehash",
+                                },
+                              ],
+                              readok: true,
+                            },
+                          ],
+                          readok: true,
+                        },
+                      ],
+                    },
+                    {
+                      reading: "ちゃう",
+                      text: "ちゃう",
+                      kana: "ちゃう",
+                      suffix: "indicates completion (to finish ...)",
+                      conj: [],
+                    },
+                  ],
+                },
+                [],
+              ],
+            ],
+          ],
+        ],
+        index: 0,
+        length: "蒸し返されちゃう".length,
+        start: 0,
+        text: "蒸し返されちゃう",
+      },
+    ],
+  };
+
+  const { words } = adaptAnalyzeResponse(response, response.text);
+
+  assert.match(words[0].definitions, /to reheat; to steam over/);
+  assert.match(
+    words[0].definitions,
+    /to bring up again \(a problem that has been dealt with\)/,
+  );
+});
+
 test("uses a conjugation root while preserving the surface reading", () => {
   const response = fixture("conjugation.json");
   assertChunkCoverage(response);

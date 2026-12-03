@@ -73,12 +73,26 @@ const formatGlossList = (glosses) => {
   return `<ol class="gloss-definitions">${rows.join("")}</ol>`;
 };
 
-const formatConjugations = (candidate) => {
-  if (!Array.isArray(candidate.conj)) return undefined;
+const conjugationEntries = (candidate) => {
+  if (!Array.isArray(candidate.conj)) return [];
 
-  const conjugations = candidate.conj.filter(
+  return candidate.conj.flatMap((entry) => {
+    if (!isObject(entry)) return [];
+
+    const direct = [entry];
+    const via = Array.isArray(entry.via)
+      ? entry.via.filter(isObject).map((conjugation) => ({
+          ...conjugation,
+          prop: Array.isArray(conjugation.prop) ? conjugation.prop : entry.prop,
+        }))
+      : [];
+    return direct.concat(via);
+  });
+};
+
+const formatConjugations = (candidate) => {
+  const conjugations = conjugationEntries(candidate).filter(
     (entry) =>
-      isObject(entry) &&
       entry.readok === true &&
       typeof entry.reading === "string" &&
       entry.reading.trim().length > 0,
