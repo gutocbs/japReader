@@ -4,6 +4,15 @@ const {
 } = require("./analysis-source-coordinator");
 const { createLocalApiRouter } = require("./local-api-router");
 
+const createLazyWindowLoader = (window, url) => {
+  let loadPromise;
+
+  return () => {
+    if (!loadPromise) loadPromise = window.loadURL(url);
+    return loadPromise;
+  };
+};
+
 const createReaderAnalysisRouter = ({
   readerBox,
   fetchImpl,
@@ -128,7 +137,10 @@ const createOptionalIchiMoeWindow = ({ BrowserWindow, enabled, tools }) => {
     },
   });
 
-  ichiBox.loadURL("https://ichi.moe/cl/qr/?q=&r=kana");
+  ichiBox.ensureLoaded = createLazyWindowLoader(
+    ichiBox,
+    "https://ichi.moe/cl/qr/?q=&r=kana",
+  );
   ichiBox.on("close", (event) => {
     event.preventDefault();
     ichiBox.hide();
@@ -137,9 +149,20 @@ const createOptionalIchiMoeWindow = ({ BrowserWindow, enabled, tools }) => {
   return ichiBox;
 };
 
-const registerDeepLClipboardDispatch = (ipcMain, deepLBox) => {
+const registerDeepLClipboardDispatch = (ipcMain, deepLBox, ensureLoaded) => {
+  let loadPromise;
+
   ipcMain.on("clipboardChanged", (event, text) => {
-    deepLBox.webContents.send("translateWithDeepL", text);
+    if (!ensureLoaded) {
+      deepLBox.webContents.send("translateWithDeepL", text);
+      return;
+    }
+
+    if (!loadPromise) loadPromise = Promise.resolve(ensureLoaded());
+
+    void loadPromise.then(() => {
+      deepLBox.webContents.send("translateWithDeepL", text);
+    });
   });
 };
 

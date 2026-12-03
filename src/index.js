@@ -298,7 +298,9 @@ const createBoxes = () => {
       readerBox,
       requestIchiAnalysis: ichiBox
         ? (text, context) =>
-            ichiBox.webContents.send("parseWithIchi", text, context)
+            ichiBox.ensureLoaded().then(() => {
+              ichiBox.webContents.send("parseWithIchi", text, context);
+            })
         : undefined,
       useIchiranApi,
       useIchiMoeForShortText,
@@ -369,17 +371,18 @@ const createBoxes = () => {
     });
 
     if (!useDeepLApi) {
-      deepLBox.loadURL("https://www.deepl.com/translator#ja/en/");
+      registerDeepLClipboardDispatch(ipcMain, deepLBox, () =>
+        deepLBox.loadURL("https://www.deepl.com/translator#ja/en/"),
+      );
     } else {
       deepLBox.loadFile(tools.dirname_path("./boxes/deepl/index.html"));
+      registerDeepLClipboardDispatch(ipcMain, deepLBox);
     }
 
     deepLBox.on("close", (e) => {
       e.preventDefault();
       deepLBox.hide();
     });
-
-    registerDeepLClipboardDispatch(ipcMain, deepLBox);
 
     const translationBox = createWindow("translation", {
       icon: "images/logo/icon.png",

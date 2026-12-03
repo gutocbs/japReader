@@ -28,6 +28,8 @@ test("composes reader API callbacks and keeps DeepL clipboard dispatch independe
   const ipcMain = new EventEmitter();
   const readerMessages = [];
   const deepLMessages = [];
+  const deepLLoad = deferred();
+  let deepLLoadCalls = 0;
   const requests = [];
   const readerBox = {
     webContents: {
@@ -52,9 +54,14 @@ test("composes reader API callbacks and keeps DeepL clipboard dispatch independe
   });
 
   registerReaderClipboardAnalysis(ipcMain, router);
-  registerDeepLClipboardDispatch(ipcMain, deepLBox);
+  registerDeepLClipboardDispatch(ipcMain, deepLBox, () => {
+    deepLLoadCalls += 1;
+    return deepLLoad.promise;
+  });
 
   ipcMain.emit("clipboardChanged", {}, "猫です");
+  assert.equal(deepLLoadCalls, 1);
+  deepLLoad.resolve();
   requests[0].resolve({
     status: 200,
     json: async () => ({ words: ["猫"] }),
@@ -74,6 +81,34 @@ test("composes reader API callbacks and keeps DeepL clipboard dispatch independe
     "temporarilyUnavailable",
   ]);
   assert.deepEqual(deepLMessages.at(-1), ["translateWithDeepL", "犬です"]);
+});
+
+test("DeepL dispatch loads its external page once and waits before sending", async () => {
+  const ipcMain = new EventEmitter();
+  const messages = [];
+  const load = deferred();
+  let loadCalls = 0;
+  const deepLBox = {
+    webContents: { send: (...args) => messages.push(args) },
+  };
+
+  registerDeepLClipboardDispatch(ipcMain, deepLBox, () => {
+    loadCalls += 1;
+    return load.promise;
+  });
+
+  ipcMain.emit("clipboardChanged", {}, "猫です");
+  ipcMain.emit("clipboardChanged", {}, "犬です");
+  assert.equal(loadCalls, 1);
+  assert.deepEqual(messages, []);
+
+  load.resolve();
+  await flush();
+
+  assert.deepEqual(messages, [
+    ["translateWithDeepL", "猫です"],
+    ["translateWithDeepL", "犬です"],
+  ]);
 });
 
 test("forwards API correlation metadata only with a successful reader result", async () => {
@@ -222,6 +257,8 @@ test("ichi-only composition reports long text to Reader while DeepL receives it"
 
 test("ichi-only mode creates the hidden ichi.moe window", () => {
   let browserWindows = 0;
+  let loadCalls = 0;
+  const load = deferred();
   const ichiBox = createOptionalIchiMoeWindow({
     BrowserWindow: class {
       constructor() {
@@ -229,7 +266,10 @@ test("ichi-only mode creates the hidden ichi.moe window", () => {
         this.webContents = {};
       }
 
-      loadURL() {}
+      loadURL() {
+        loadCalls += 1;
+        return load.promise;
+      }
 
       on() {}
     },
@@ -239,4 +279,12 @@ test("ichi-only mode creates the hidden ichi.moe window", () => {
 
   assert.equal(browserWindows, 1);
   assert.ok(ichiBox);
+  assert.equal(loadCalls, 0);
+
+  const firstLoad = ichiBox.ensureLoaded();
+  const secondLoad = ichiBox.ensureLoaded();
+  assert.equal(loadCalls, 1);
+  assert.equal(firstLoad, secondLoad);
+
+  load.resolve();
 });

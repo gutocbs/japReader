@@ -15,6 +15,7 @@ const deferred = () => {
 
 const startApplicationWithOptions = async (configuredOptions = {}) => {
   const windows = [];
+  const loadURLCalls = [];
   const ipcMain = new EventEmitter();
   const diagnosticsClose = deferred();
   let diagnosticsCloseCalls = 0;
@@ -37,7 +38,10 @@ const startApplicationWithOptions = async (configuredOptions = {}) => {
 
     loadFile() {}
 
-    loadURL() {}
+    loadURL(url) {
+      loadURLCalls.push(url);
+      return Promise.resolve();
+    }
 
     setAlwaysOnTop(value) {
       this.alwaysOnTopCalls.push(value);
@@ -173,6 +177,7 @@ const startApplicationWithOptions = async (configuredOptions = {}) => {
     getDiagnosticsCloseCalls: () => diagnosticsCloseCalls,
     ipcMain,
     windows,
+    loadURLCalls,
   };
 };
 
@@ -285,4 +290,43 @@ test("creates the ichi window when the local API is disabled", async () => {
         window.config.webPreferences.contextIsolation,
     ),
   );
+});
+
+test("does not create external provider windows when their options are disabled", async () => {
+  const { loadURLCalls } = await startApplicationWithOptions({
+    useDeepL: false,
+    useIchiranApi: true,
+    useIchiMoeForShortText: false,
+  });
+
+  assert.deepEqual(loadURLCalls, []);
+});
+
+test("defers the external DeepL load until the first clipboard value", async () => {
+  const { ipcMain, loadURLCalls } = await startApplicationWithOptions({
+    useDeepL: true,
+    useDeepLApi: false,
+  });
+
+  assert.deepEqual(loadURLCalls, []);
+
+  ipcMain.emit("clipboardChanged", {}, "猫です");
+  await flush();
+
+  assert.deepEqual(loadURLCalls, ["https://www.deepl.com/translator#ja/en/"]);
+});
+
+test("defers the ichi.moe load until the first analysis request", async () => {
+  const { ipcMain, loadURLCalls } = await startApplicationWithOptions({
+    useDeepL: false,
+    useIchiranApi: false,
+    useIchiMoeForShortText: false,
+  });
+
+  assert.deepEqual(loadURLCalls, []);
+
+  ipcMain.emit("clipboardChanged", {}, "猫です");
+  await flush();
+
+  assert.deepEqual(loadURLCalls, ["https://ichi.moe/cl/qr/?q=&r=kana"]);
 });
