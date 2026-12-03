@@ -1,23 +1,12 @@
 const { ipcRenderer, clipboard } = require("electron");
 const clipboardListener = require("clipboard-event");
+const { formatText } = require("./format-text");
 
 let clipboardText = "";
 
 // Time complexity is pretty bad on Linux,
 // so keep this under 20
 const clipboardReads = 11;
-
-const formatText = (text) => {
-  text = text
-    .trim()
-    // remove symbols (heart, star, etc.)
-    .replace(/[\u22c0-\u266b]/g, "")
-    // turn half-width digits into full-width
-    .replace(/[0-9]/g, function (ch) {
-      return String.fromCharCode(ch.charCodeAt(0) + 0xfee0);
-    });
-  return text;
-};
 
 const handleChange = () => {
   let text = clipboard.readText();
