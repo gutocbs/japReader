@@ -39,6 +39,7 @@ const startReader = () => {
     }
     if (typeof value === "string") {
       return {
+        source: value,
         addClass: () => {},
         mousedownHandler: undefined,
         on(event, handler) {
@@ -96,7 +97,19 @@ const startReader = () => {
     }
     if (request === "jquery") return jquery;
     if (request === "furigana")
-      return { fit: (word, reading) => [{ w: word, r: reading }] };
+      return {
+        fit: (word, reading) => {
+          if (/\s/.test(reading)) throw new Error("reading must be kana");
+          if (word === "成長した") {
+            return [
+              { w: "成", r: "せい" },
+              { w: "長", r: "ちょう" },
+              { w: "した" },
+            ];
+          }
+          return [{ w: word, r: reading }];
+        },
+      };
     if (request === "module-alias/register") return {};
     return originalLoad.call(this, request, parent, isMain);
   };
@@ -118,6 +131,7 @@ const startReader = () => {
     getAppHtml: () => appHtml,
     sent,
     wordElements,
+    getWordElementHtml: () => wordElements.at(-1)?.source,
   };
 };
 
@@ -152,6 +166,33 @@ test("selecting a new word records its numeric word index after marking it seen"
         },
         { ...word, fullText: "今では", status: "seen" },
       ],
+    );
+  } finally {
+    reader.dispose();
+  }
+});
+
+test("shows furigana for seen compound words with spaced API readings", () => {
+  const reader = startReader();
+  try {
+    reader.ipcRenderer.emit(
+      "receiveParsedData",
+      {},
+      [
+        {
+          definitions: "<dl>definition</dl>",
+          dictForm: "成長する",
+          dictFormReading: "せいちょうする",
+          rubyReading: "せいちょう した",
+          word: "成長した",
+        },
+      ],
+      "どう成長したのか",
+    );
+
+    assert.equal(
+      reader.getWordElementHtml(),
+      '<span class="word"><ruby><rb>成</rb><rt>せい</rt></ruby><ruby><rb>長</rb><rt>ちょう</rt></ruby>した</span>',
     );
   } finally {
     reader.dispose();

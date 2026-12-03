@@ -144,7 +144,7 @@ window.addEventListener("DOMContentLoaded", () => {
     try {
       const furiganaWordData = fit(
         currentWordData.word,
-        currentWordData.rubyReading,
+        currentWordData.rubyReading.replace(/\s/g, ""),
         {
           type: "object",
         },
@@ -167,7 +167,7 @@ window.addEventListener("DOMContentLoaded", () => {
     try {
       const furiganaDictData = fit(
         currentWordData.dictForm,
-        currentWordData.dictFormReading,
+        currentWordData.dictFormReading.replace(/\s/g, ""),
         {
           type: "object",
         },
